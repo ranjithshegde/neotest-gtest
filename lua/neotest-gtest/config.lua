@@ -44,6 +44,7 @@ local default_config = {
     ".git"
   ),
   debug_adapter = "codelldb",
+  debug_config = {},
   is_test_file = is_test_file,
   history_size = 3,
   process_isolation = false,

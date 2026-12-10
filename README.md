@@ -131,6 +131,11 @@ require("neotest-gtest").setup({
   ),
   -- which debug adapter to use? dap.adapters.<this debug_adapter> must be defined.
   debug_adapter = "codelldb",
+  -- extra fields merged into the dap configuration of a debug run (table, or
+  -- fun(command: string[]) -> table). `program` and `args` always come from the
+  -- run. Needed for adapters that require more than a program, e.g. cppdbg:
+  -- { MIMode = "gdb", miDebuggerPath = "/usr/bin/gdb", cwd = "${workspaceFolder}" }
+  debug_config = {},
   -- fun(string) -> bool: takes a file path as string and returns true if it contains
   -- tests
   is_test_file = function(file)

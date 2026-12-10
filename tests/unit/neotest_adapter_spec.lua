@@ -407,6 +407,65 @@ describe("adapter spec", function()
     )
   end)
 
+  describe("debug_config", function()
+    local old_debug_config
+
+    before_each(function()
+      old_debug_config = config.debug_config
+    end)
+
+    after_each(function()
+      config.debug_config = old_debug_config
+    end)
+
+    local function debug_strategy()
+      local file = assert(vim.fn.tempname()) .. ".cpp"
+      lib.files.write(file, "TEST(TestOne, Foo) {}")
+
+      local tree = parse.parse_positions(file)
+      local leaf = assert(tree:get_key(file .. "::TestOne::Foo"))
+
+      executables.find_executables = function()
+        return { [MOCK_EXECUTABLE] = { leaf:data().id } }, {}
+      end
+
+      return assert(NeotestAdapter:new({ tree = leaf, strategy = "dap" }):build_specs()[1]).strategy
+    end
+
+    it("merges extra fields into the dap strategy", function()
+      config.debug_config = { type = "cppdbg", MIMode = "gdb", cwd = "/work" }
+
+      local strategy = debug_strategy()
+
+      assert.equals("cppdbg", strategy.type)
+      assert.equals("gdb", strategy.MIMode)
+      assert.equals("/work", strategy.cwd)
+      assert.equals("launch", strategy.request)
+    end)
+
+    it("does not let the config replace program or args", function()
+      config.debug_config = { program = "/other", args = { "--nope" } }
+
+      local strategy = debug_strategy()
+
+      assert.equals(MOCK_EXECUTABLE, strategy.program)
+      assert.equals("--gtest_filter=TestOne.Foo", strategy.args[1])
+    end)
+
+    it("accepts a function that receives the command", function()
+      local seen
+      config.debug_config = function(command)
+        seen = command
+        return { MIMode = "gdb" }
+      end
+
+      local strategy = debug_strategy()
+
+      assert.equals(MOCK_EXECUTABLE, seen[1])
+      assert.equals("gdb", strategy.MIMode)
+    end)
+  end)
+
   it("runs a single command for two files in directory", function()
     with_mock_executable_for_nodes({ "test_one.cpp", "test_two.cpp" })
 

@@ -395,13 +395,25 @@ function NeotestAdapter:_make_strategy_for_command(command)
     return nil
   end
 
-  return {
-    name = "Debug with neotest-gtest",
-    type = config.debug_adapter,
-    request = "launch",
-    program = command[1],
-    args = { unpack(command, 2) },
-  }
+  local extra = config.debug_config
+  if type(extra) == "function" then
+    extra = extra(command) or {}
+  end
+
+  -- The command always decides what is launched, so program and args are not overridable.
+  return vim.tbl_extend(
+    "force",
+    {
+      name = "Debug with neotest-gtest",
+      type = config.debug_adapter,
+      request = "launch",
+    },
+    extra or {},
+    {
+      program = command[1],
+      args = { unpack(command, 2) },
+    }
+  )
 end
 
 function NeotestAdapter._reset_throttle()
