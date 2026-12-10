@@ -135,11 +135,18 @@ end
 ---Sets executable for node identified by `node_id`
 ---@param node_id string
 ---@param executable string|nil
-function ExecutablesRegistry:update_executable(node_id, executable)
+---@param opts? {flush: boolean|nil} Pass `flush = false` to batch updates, then call `flush()`
+function ExecutablesRegistry:update_executable(node_id, executable, opts)
   self:_ensure_node_within_root(node_id)
   self:_reload_tree()
   self._node2executable[node_id] = executable
   self:_restore_invariant(node_id)
+  if opts == nil or opts.flush ~= false then
+    self._storage:flush()
+  end
+end
+
+function ExecutablesRegistry:flush()
   self._storage:flush()
 end
 

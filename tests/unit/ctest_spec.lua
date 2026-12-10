@@ -17,6 +17,15 @@ describe("pick_executable", function()
     assert.equals(A, ctest._pick_executable(exe2tests, { "S.t1", "S.t2" }, nil))
   end)
 
+  it("answers the same for different files against one executable table", function()
+    local exe2tests = { [A] = set({ "S.t1", "Fixture/Other.Case/0" }), [B] = set({ "Q.t2" }) }
+
+    assert.equals(A, ctest._pick_executable(exe2tests, { "S.t1" }, nil))
+    assert.equals(B, ctest._pick_executable(exe2tests, { "Q.t2" }, nil))
+    assert.equals(A, ctest._pick_executable(exe2tests, { "S.t1" }, nil))
+    assert.is_nil(ctest._pick_executable(exe2tests, { "Missing.t" }, nil))
+  end)
+
   it("breaks a tie with the compile target", function()
     local exe2tests = { [A] = set({ "S.t1" }), [B] = set({ "S.t1" }) }
     assert.equals(B, ctest._pick_executable(exe2tests, { "S.t1" }, "b_tests"))

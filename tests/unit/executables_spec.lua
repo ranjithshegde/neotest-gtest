@@ -96,6 +96,20 @@ describe("executables with single test in file", function()
     assert.equals("/bin/exe1", registry:configured_executable_for(test_id))
   end)
 
+  it("writes batched updates once, when flushed", function()
+    setup()
+
+    registry:update_executable(file_id, "/bin/exe1", { flush = false })
+
+    local before = require("neotest-gtest.storage"):new(registry._storage:path())
+    assert.are.same({}, before:node2executable())
+
+    registry:flush()
+
+    local after = require("neotest-gtest.storage"):new(registry._storage:path())
+    assert.are.same({ [file_id] = "/bin/exe1" }, after:node2executable())
+  end)
+
   it("executables mapping is persisted via the storage", function()
     setup()
     registry:update_executable(file_id, "/bin/exe1")

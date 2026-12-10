@@ -80,10 +80,12 @@ local function better(exe, hits, best, best_hits, target)
   return exe < best
 end
 
----@param tests string[] "Suite.Test" names parsed from one source file
-local function pick_executable(exe2tests, tests, target)
-  local best, best_hits = nil, 0
-  for exe, known in pairs(exe2tests) do
+-- The names an executable can answer to depend only on its ctest entries, so they are
+-- built once per executable and not once per source file.
+local availability = setmetatable({}, { __mode = "k" })
+
+local function available_names(known)
+  if availability[known] == nil then
     local available = {}
     for runtime_name in pairs(known) do
       available[runtime_name] = true
@@ -97,6 +99,16 @@ local function pick_executable(exe2tests, tests, target)
         available[typed_suite .. "." .. typed_test] = true
       end
     end
+    availability[known] = available
+  end
+  return availability[known]
+end
+
+---@param tests string[] "Suite.Test" names parsed from one source file
+local function pick_executable(exe2tests, tests, target)
+  local best, best_hits = nil, 0
+  for exe, known in pairs(exe2tests) do
+    local available = available_names(known)
     local hits = 0
     for _, name in ipairs(tests) do
       if available[name] then
@@ -166,13 +178,16 @@ local function configure_root(adapter_id)
       local file = node:data().path
       local exe, reason = M.resolve_file(file, tests_in_file(node), cache)
       if exe ~= nil then
-        registry:update_executable(file, exe)
+        registry:update_executable(file, exe, { flush = false })
         mapped = mapped + 1
       else
         unmapped[#unmapped + 1] = file .. " (" .. reason .. ")"
       end
+      -- Let the editor handle input between files.
+      nio.scheduler()
     end
   end
+  registry:flush()
   return mapped, unmapped
 end
 
