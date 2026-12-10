@@ -99,6 +99,10 @@ function GTestNeotestAdapter.discover_positions(file_path)
     configured_executables[file_executable] = true
   end
 
+  if config.auto_configure and (file_executable == nil or not vim.uv.fs_stat(file_executable)) then
+    require("neotest-gtest.executables.auto").request(root, file_path)
+  end
+
   for _, node in source_tree:iter_nodes() do
     local data = node:data()
 

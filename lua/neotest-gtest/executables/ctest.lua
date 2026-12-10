@@ -212,6 +212,7 @@ function M.configure_all()
   end)
 end
 
+M.tests_in_file = tests_in_file
 M._parse_compile_db = parse_compile_db
 M._parse_ctest_json = parse_ctest_json
 M._pick_executable = pick_executable

@@ -141,6 +141,10 @@ require("neotest-gtest").setup({
   -- MY_TEST_WITH(TEST_F, Suite, Name, extra) { ... }. KIND is TEST, TEST_F,
   -- TEST_P, TYPED_TEST or TYPED_TEST_P. Tree-sitter cannot see these tests otherwise.
   test_macro_wrappers = {},
+  -- map a test file to its executable from ctest when it has none, or when its
+  -- executable no longer exists. Needs a compile_commands.json and ctest tests
+  -- that name a --gtest_filter. `:ConfigureGtestAll` does the same on demand.
+  auto_configure = true,
   -- fun(string) -> bool: takes a file path as string and returns true if it contains
   -- tests
   is_test_file = function(file)

@@ -46,6 +46,7 @@ local default_config = {
   debug_adapter = "codelldb",
   debug_config = {},
   test_macro_wrappers = {},
+  auto_configure = true,
   is_test_file = is_test_file,
   history_size = 3,
   process_isolation = false,
