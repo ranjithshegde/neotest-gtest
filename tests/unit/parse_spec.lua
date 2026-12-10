@@ -421,3 +421,85 @@ TYPED_TEST(TypedFixture, Works) {
     end)
   end)
 end)
+
+describe("test macro wrappers", function()
+  local config = require("neotest-gtest.config")
+  local old_wrappers
+
+  before_each(function()
+    old_wrappers = config.test_macro_wrappers
+    config.test_macro_wrappers = { "WRAPPED_TEST" }
+  end)
+
+  after_each(function()
+    config.test_macro_wrappers = old_wrappers
+  end)
+
+  it("finds a test declared through a wrapper with an annotation argument", function()
+    assert_parses_as(
+      [[
+      WRAPPED_TEST(TEST, WrappedSuite, FirstCase, (::Meta::Annotation { ::Meta::Kind::contract, ::Meta::requirements<>() }))
+      {
+        EXPECT_TRUE(true);
+      }
+
+      WRAPPED_TEST(TEST_F, WrappedSuite, SecondCase, (::Meta::Annotation { ::Meta::requirements<::Meta::Capability::vulkan, ::Meta::Capability::display>() }))
+      {
+        EXPECT_TRUE(true);
+      }
+      ]],
+      {
+        {
+          name = "WrappedSuite",
+          line_range = { 0, 8 },
+          children = {
+            { name = "FirstCase", line_range = { 0, 3 }, kind = "TEST" },
+            { name = "SecondCase", line_range = { 5, 8 }, kind = "TEST_F" },
+          },
+        },
+      }
+    )
+  end)
+
+  it("keeps ordinary tests next to wrapped ones", function()
+    assert_parses_as(
+      [[
+      TEST(Plain, One) {}
+
+      WRAPPED_TEST(TEST, Plain, Two, (extra)) {}
+      ]],
+      {
+        {
+          name = "Plain",
+          line_range = { 0, 2 },
+          children = {
+            { name = "One", line_range = { 0, 0 }, kind = "TEST" },
+            { name = "Two", line_range = { 2, 2 }, kind = "TEST" },
+          },
+        },
+      }
+    )
+  end)
+
+  it("keeps rows and columns when the call spans several lines", function()
+    local source = "X\nWRAPPED_TEST(TEST,\n  S,\n  N,\n  (a))\n{ }\n"
+
+    local result = parse_module._unwrap_macros(source, { "WRAPPED_TEST" })
+
+    assert.equals(#source, #result)
+    assert.equals(select(2, source:gsub("\n", "")), select(2, result:gsub("\n", "")))
+    assert.equals("TEST(S, N)", result:match("TEST%(S, N%)"))
+  end)
+
+  it("leaves other macros and unknown kinds alone", function()
+    local source = "OTHER(TEST, S, N, x) {}\nWRAPPED_TEST(NOT_A_TEST, S, N, x) {}\n"
+
+    assert.equals(source, parse_module._unwrap_macros(source, { "WRAPPED_TEST" }))
+  end)
+
+  it("does nothing without configured wrappers", function()
+    local source = "WRAPPED_TEST(TEST, S, N, x) {}\n"
+
+    assert.equals(source, parse_module._unwrap_macros(source, {}))
+  end)
+end)

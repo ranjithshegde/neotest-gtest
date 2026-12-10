@@ -136,6 +136,11 @@ require("neotest-gtest").setup({
   -- run. Needed for adapters that require more than a program, e.g. cppdbg:
   -- { MIMode = "gdb", miDebuggerPath = "/usr/bin/gdb", cwd = "${workspaceFolder}" }
   debug_config = {},
+  -- names of project macros that wrap a Google Test macro, called as
+  -- WRAPPER(KIND, Suite, Name, ...) in front of the test body, for example
+  -- MY_TEST_WITH(TEST_F, Suite, Name, extra) { ... }. KIND is TEST, TEST_F,
+  -- TEST_P, TYPED_TEST or TYPED_TEST_P. Tree-sitter cannot see these tests otherwise.
+  test_macro_wrappers = {},
   -- fun(string) -> bool: takes a file path as string and returns true if it contains
   -- tests
   is_test_file = function(file)

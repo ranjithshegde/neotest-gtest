@@ -226,8 +226,88 @@ local function stat_signature(stat)
   return string.format("%d:%d:%d", stat.size, stat.mtime.sec, stat.mtime.nsec)
 end
 
+local WRAPPED_KINDS = {
+  TEST = true,
+  TEST_F = true,
+  TEST_P = true,
+  TYPED_TEST = true,
+  TYPED_TEST_P = true,
+}
+
+local OPENING = { ["("] = ")", ["["] = "]", ["{"] = "}" }
+
+---Finds the arguments of the call whose opening parenthesis is at `open`.
+---@param source string
+---@param open integer index of the "("
+---@return string[]? first three top-level arguments, trimmed
+---@return integer? index of the matching ")"
+local function wrapper_call(source, open)
+  local args, stack, start = {}, {}, open + 1
+  local i = open + 1
+  while i <= #source do
+    local c = source:sub(i, i)
+    if c == "\"" or c == "'" then
+      i = i + 1
+      while i <= #source and source:sub(i, i) ~= c do
+        i = i + (source:sub(i, i) == "\\" and 2 or 1)
+      end
+    elseif OPENING[c] then
+      stack[#stack + 1] = OPENING[c]
+    elseif #stack > 0 and c == stack[#stack] then
+      stack[#stack] = nil
+    elseif #stack == 0 and c == "," and #args < 3 then
+      args[#args + 1] = vim.trim(source:sub(start, i - 1))
+      start = i + 1
+    elseif #stack == 0 and c == ")" then
+      return args, i
+    end
+    i = i + 1
+  end
+end
+
+---Rewrites calls of wrapper macros as the Google Test macro they forward to.
+---
+---A wrapper such as `MY_TEST_WITH(TEST_F, Suite, Name, extra...)` followed by a
+---body is not a function definition to Treesitter, so the parser would not see
+---the test. The call is replaced by `TEST_F(Suite, Name)` and padded with spaces,
+---so every position in the file stays where it was.
+---@param source string
+---@param wrappers string[] names of wrapper macros: (kind, suite, name, ...)
+---@return string
+function M._unwrap_macros(source, wrappers)
+  for _, wrapper in ipairs(wrappers) do
+    local pieces, from = {}, 1
+    local search = 1
+    while true do
+      local first, last = source:find("%f[%w_]" .. vim.pesc(wrapper) .. "%s*%(", search)
+      if first == nil then
+        break
+      end
+
+      local args, close = wrapper_call(source, last)
+      search = last + 1
+      if args ~= nil and #args == 3 and WRAPPED_KINDS[args[1]] then
+        local replacement = string.format("%s(%s, %s)", args[1], args[2], args[3])
+        local original = source:sub(first, close)
+        if #replacement <= #original then
+          -- Spaces replace everything but newlines, which keep the rows intact.
+          local padding = original:sub(#replacement + 1):gsub("[^\n]", " ")
+          pieces[#pieces + 1] = source:sub(from, first - 1)
+          pieces[#pieces + 1] = replacement .. padding
+          from = close + 1
+          search = close + 1
+        end
+      end
+    end
+    pieces[#pieces + 1] = source:sub(from)
+    source = table.concat(pieces)
+  end
+  return source
+end
+
 local function parse_source(file_path, content)
   local lang = get_file_language(file_path)
+  content = M._unwrap_macros(content, config.test_macro_wrappers or {})
   local lang_tree = vim.treesitter.get_string_parser(content, lang, nil)
   local treesitter_tree = ts_lib.fast_parse(lang_tree):root()
   return collect_tests(file_path, content, treesitter_tree)
